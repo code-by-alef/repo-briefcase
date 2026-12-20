@@ -13,7 +13,9 @@ Selecione **Projeto** quando souber o nome ou o link de um repositório. A busca
 
 ### Executar no Windows
 
-Use Python 3.11 ou superior e execute estes comandos no PowerShell, na raiz do projeto.
+Baixe ou clone a pasta completa do projeto. Com **Python 3.11 ou superior** instalado, dê dois cliques em **`RepoBriefcase.bat`**. Na primeira abertura, ele instala as dependências em `.venv/launcher`. O navegador abre após a inicialização, e o endereço local também aparece na janela do lançador. Pressione `Ctrl+C` nessa janela para encerrar. A instalação inicial e as consultas ao GitHub precisam de acesso à internet.
+
+Para desenvolvimento, você também pode iniciar pelo PowerShell, na raiz do projeto.
 
 ```powershell
 python -m venv .venv
@@ -32,6 +34,7 @@ O total público vem do perfil do GitHub e pode incluir forks. As linguagens con
 ```
 
 Os testes usam respostas simuladas para verificar paginação, forks, perfis vazios, falhas, interpretação de links, busca de projetos e exportação.
+No Windows, execute `RepoBriefcase.bat --check` para validar que o lançador inicia o servidor e serve a página sem abrir o navegador.
 
 Código distribuído sob a [licença MIT](LICENSE).
 
@@ -43,7 +46,9 @@ Select **Projeto** to look up a repository by name or URL. Name searches show up
 
 ### Run on Windows
 
-Use Python 3.11 or later. Run these PowerShell commands from the project root.
+Download or clone the complete project folder. With **Python 3.11 or later** installed, double-click **`RepoBriefcase.bat`**. On the first run, it installs the dependencies in `.venv/launcher`. The browser opens after startup, and the launcher window also shows the local address. Press `Ctrl+C` in that window to stop the application. First-time setup and GitHub lookups need an Internet connection.
+
+For development, you can also run these PowerShell commands from the project root.
 
 ```powershell
 python -m venv .venv
@@ -62,5 +67,6 @@ GitHub supplies the public repository count, which can include forks. Each langu
 ```
 
 The tests use simulated responses to verify pagination, forks, empty profiles, errors, URL parsing, repository search and exports.
+On Windows, run `RepoBriefcase.bat --check` to verify that the launcher starts the server and serves the page without opening the browser.
 
 Source code is distributed under the [MIT License](LICENSE).

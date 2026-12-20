@@ -9,6 +9,7 @@
 - Portfolio summaries with public repository counts, highlighted projects and primary languages.
 - PDF and Markdown exports of the displayed report.
 - Mocked API tests for pagination, empty results, failures and downloads, with Windows and Ubuntu CI.
+- Double-click Windows launcher with isolated dependency setup and a CI startup check.
 
 ### Security
 

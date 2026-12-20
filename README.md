@@ -1,6 +1,9 @@
 # RepoBriefcase
 
+[![CI](https://github.com/code-by-alef/repo-briefcase/actions/workflows/ci.yml/badge.svg)](https://github.com/code-by-alef/repo-briefcase/actions/workflows/ci.yml)
 [Português](#português) · [English](#english)
+
+![Relatório do RepoBriefcase com dados fictícios / RepoBriefcase report with synthetic data](docs/preview.png)
 
 ## Português
 
@@ -10,7 +13,7 @@ Selecione **Projeto** quando souber o nome ou o link de um repositório. A busca
 
 ### Executar no Windows
 
-Use Python 3.10 ou superior e execute estes comandos no PowerShell, na raiz do projeto.
+Use Python 3.11 ou superior e execute estes comandos no PowerShell, na raiz do projeto.
 
 ```powershell
 python -m venv .venv
@@ -30,6 +33,8 @@ O total público vem do perfil do GitHub e pode incluir forks. As linguagens con
 
 Os testes usam respostas simuladas para verificar paginação, forks, perfis vazios, falhas, interpretação de links, busca de projetos e exportação.
 
+Código distribuído sob a [licença MIT](LICENSE).
+
 ## English
 
 Review a public GitHub portfolio on a local page. In **Perfil**, enter a username or paste a profile URL. See the public repository count, the three most-starred repositories that are not forks, and the most frequent primary languages. Download the current report as **PDF** or **Markdown** without another GitHub request.
@@ -38,7 +43,7 @@ Select **Projeto** to look up a repository by name or URL. Name searches show up
 
 ### Run on Windows
 
-Use Python 3.10 or later. Run these PowerShell commands from the project root.
+Use Python 3.11 or later. Run these PowerShell commands from the project root.
 
 ```powershell
 python -m venv .venv
@@ -57,3 +62,5 @@ GitHub supplies the public repository count, which can include forks. Each langu
 ```
 
 The tests use simulated responses to verify pagination, forks, empty profiles, errors, URL parsing, repository search and exports.
+
+Source code is distributed under the [MIT License](LICENSE).

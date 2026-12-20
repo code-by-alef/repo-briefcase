@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RepoBriefcase · Resumo do GitHub</title>
+  <link rel="stylesheet" href="{{ url_for('static', path='/style.css') }}">
+</head>
+<body>
+  <header class="topbar"><div class="wrap wordmark"><span class="mark" aria-hidden="true"><span></span></span> RepoBriefcase</div></header>
+  <main class="wrap">
+    <section aria-labelledby="page-title" class="intro">
+      <h1 id="page-title">Seu portfólio no GitHub</h1>
+      <p>Revise um perfil público ou encontre um projeto pelo nome.</p>
+      <form method="get" action="/">
+        <div class="search">
+          <div class="search-mode">
+            <label for="mode">Buscar por</label>
+            <select id="mode" name="mode">
+              <option value="profile" {% if mode == 'profile' %}selected{% endif %}>Perfil</option>
+              <option value="project" {% if mode == 'project' %}selected{% endif %}>Projeto</option>
+            </select>
+          </div>
+          <div class="search-term">
+            <label for="username">Nome ou link do GitHub</label>
+            <input id="username" name="username" value="{{ username }}" type="text" required
+                   maxlength="250" placeholder="Ex.: octocat ou github.com/octocat" autocomplete="off" spellcheck="false">
+          </div>
+          <button type="submit">Pesquisar</button>
+        </div>
+      </form>
+    </section>
+
+    {% if error %}
+    <p class="error" role="alert">{{ error }}</p>
+    {% endif %}
+
+    {% if projects %}
+    <section class="report card" aria-labelledby="projects-title">
+      <h2 id="projects-title">Projetos encontrados</h2>
+      {% if projects.items %}
+      <ul class="project-list">
+        {% for project in projects.items %}
+        <li>
+          <div><a href="{{ project.project_url }}"><strong>{{ project.owner.login }}/{{ project.name }}</strong></a>
+          <small>{{ project.stargazers_count }} estrelas{% if project.language %} · {{ project.language }}{% endif %}</small></div>
+          <a class="project-owner" href="/?username={{ project.owner.login }}">Ver perfil de {{ project.owner.login }}</a>
+        </li>
+        {% endfor %}
+      </ul>
+      {% if projects.incomplete_results %}<p class="note">O GitHub retornou resultados parciais para esta busca.</p>{% endif %}
+      {% else %}
+      <p>Nenhum repositório público encontrado para essa busca.</p>
+      {% endif %}
+    </section>
+    {% endif %}
+
+    {% if report %}
+    <section class="report" aria-labelledby="report-title">
+      <div class="report-header">
+        <div>
+          <h2 id="report-title">{{ report.profile.login }}</h2>
+          <a href="{{ report.profile.url }}">Ver perfil no GitHub <span aria-hidden="true">↗</span></a>
+        </div>
+        <div class="downloads" role="group" aria-label="Baixar relatório">
+          <a class="secondary" href="{{ pdf_url }}" download="{{ report.profile.login }}-portfolio.pdf">Baixar PDF <span aria-hidden="true">↓</span></a>
+          <a class="secondary" href="{{ markdown_url }}" download="{{ report.profile.login }}-portfolio.md">Baixar Markdown <span aria-hidden="true">↓</span></a>
+        </div>
+      </div>
+      <div class="stat"><span>Repositórios públicos</span><strong>{{ report.profile.public_repos }}</strong></div>
+      <div class="columns">
+        <section class="card" aria-labelledby="repo-title">
+          <h3 id="repo-title">Repositórios em destaque</h3>
+          {% if report.top_repositories %}
+          <ol>
+            {% for repo in report.top_repositories %}
+            <li><a href="{{ repo.url(report.profile) }}">{{ repo.name }}</a><span>{{ repo.stargazers_count }} estrelas</span></li>
+            {% endfor %}
+          </ol>
+          {% else %}
+          <p>Nenhum repositório próprio encontrado.</p>
+          {% endif %}
+        </section>
+        <section class="card" aria-labelledby="language-title">
+          <h3 id="language-title">Linguagens mais frequentes</h3>
+          {% if report.languages %}
+          <ul>
+            {% for language, count in report.languages %}
+            <li><span>{{ language }}</span><span>{{ count }} {% if count == 1 %}repositório{% else %}repositórios{% endif %}</span></li>
+            {% endfor %}
+          </ul>
+          {% else %}
+          <p>Nenhuma linguagem principal identificada.</p>
+          {% endif %}
+        </section>
+      </div>
+      <p class="note">Os destaques e as linguagens consideram apenas repositórios sem fork.</p>
+    </section>
+    {% endif %}
+  </main>
+</body>
+</html>

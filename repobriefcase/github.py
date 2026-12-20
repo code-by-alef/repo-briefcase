@@ -2,7 +2,7 @@ import re
 from collections import Counter
 from dataclasses import dataclass
 from typing import Annotated
-from urllib.parse import quote
+from urllib.parse import quote, urlencode, urlsplit
 
 import httpx
 from pydantic import BaseModel, Field, StringConstraints, TypeAdapter
@@ -36,6 +36,23 @@ class Repository(BaseModel):
 REPOSITORIES = TypeAdapter(list[Repository])
 
 
+class RepositoryOwner(BaseModel):
+    login: Login
+
+
+class SearchRepository(Repository):
+    owner: RepositoryOwner
+
+    @property
+    def project_url(self) -> str:
+        return f"https://github.com/{self.owner.login}/{quote(self.name, safe='')}"
+
+
+class ProjectSearch(BaseModel):
+    items: list[SearchRepository]
+    incomplete_results: bool = False
+
+
 @dataclass(frozen=True)
 class Report:
     profile: Profile
@@ -49,14 +66,14 @@ class ReportError(Exception):
         self.status_code = status_code
 
 
-def get_json(client: httpx.Client, url: str, *, profile: bool = False):
+def get_json(client: httpx.Client, url: str, *, missing: str | None = None):
     try:
         response = client.get(url)
     except httpx.RequestError as error:
         raise ReportError("Falha de conexão com o GitHub. Tente novamente.", 503) from error
 
-    if profile and response.status_code == 404:
-        raise ReportError("Perfil público não encontrado.", 404)
+    if missing and response.status_code == 404:
+        raise ReportError(missing, 404)
     if response.status_code == 429 or (
         response.status_code == 403 and (
             response.headers.get("x-ratelimit-remaining") == "0"
@@ -73,12 +90,56 @@ def get_json(client: httpx.Client, url: str, *, profile: bool = False):
         raise ReportError("O GitHub retornou dados inválidos.", 502) from error
 
 
+def github_path(value: str) -> list[str] | None:
+    if value.lower().startswith(("github.com/", "www.github.com/")):
+        value = f"https://{value}"
+    if "://" not in value:
+        return None
+    try:
+        link = urlsplit(value)
+    except ValueError as error:
+        raise ReportError("Informe um link válido do GitHub.", 400) from error
+    if link.scheme not in {"http", "https"} or link.netloc.lower() not in {"github.com", "www.github.com"}:
+        raise ReportError("Informe um link válido do GitHub.", 400)
+    return link.path.strip("/").split("/")
+
+
+def valid_login(value: str) -> bool:
+    return re.fullmatch(LOGIN_PATTERN, value, re.ASCII) is not None and "--" not in value
+
+
+def profile_login(value: str) -> str:
+    parts = github_path(value)
+    if parts is not None and len(parts) == 1 and valid_login(parts[0]):
+        return parts[0]
+    if parts is None and valid_login(value):
+        return value
+    raise ReportError("Informe um nome de usuário ou um link de perfil válido do GitHub.", 400)
+
+
+def search_projects(client: httpx.Client, value: str) -> ProjectSearch:
+    parts = github_path(value)
+    try:
+        if parts is not None:
+            if len(parts) != 2 or not valid_login(parts[0]) or not re.fullmatch(r"[A-Za-z0-9_.-]{1,100}", parts[1]) or parts[1] in {".", ".."}:
+                raise ReportError("Informe um link de repositório no formato github.com/dono/projeto.", 400)
+            owner, name = parts
+            data, _ = get_json(client, f"{GITHUB_API}/repos/{owner}/{quote(name, safe='')}", missing="Repositório público não encontrado.")
+            return ProjectSearch(items=[SearchRepository.model_validate(data)])
+        if not re.fullmatch(r"[A-Za-z0-9_. -]{1,100}", value) or not re.search(r"[A-Za-z0-9]", value):
+            raise ReportError("Informe o nome do projeto ou um link de repositório do GitHub.", 400)
+        params = urlencode({"q": f'"{value}" in:name is:public', "per_page": 10})
+        data, _ = get_json(client, f"{GITHUB_API}/search/repositories?{params}")
+        return ProjectSearch.model_validate(data)
+    except ValueError as error:
+        raise ReportError("O GitHub retornou dados inválidos para a busca de projetos.", 502) from error
+
+
 def collect_report(client: httpx.Client, username: str) -> Report:
-    if not re.fullmatch(LOGIN_PATTERN, username, re.ASCII) or "--" in username:
-        raise ReportError("Informe um nome de usuário válido do GitHub.", 400)
+    username = profile_login(username)
 
     try:
-        data, _ = get_json(client, f"{GITHUB_API}/users/{username}", profile=True)
+        data, _ = get_json(client, f"{GITHUB_API}/users/{username}", missing="Perfil público não encontrado.")
         profile = Profile.model_validate(data)
         page = f"{GITHUB_API}/users/{profile.login}/repos?per_page=100"
         seen_pages = set()

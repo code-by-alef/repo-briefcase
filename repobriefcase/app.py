@@ -10,7 +10,8 @@ from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from .github import Report, ReportError, collect_report
+from .github import Report, ReportError, collect_report, search_projects
+from .pdf_report import render_pdf
 
 
 HERE = Path(__file__).resolve().parent
@@ -55,16 +56,26 @@ def home(
     request: Request,
     client: Annotated[httpx.Client, Depends(github_client)],
     username: str | None = None,
+    mode: str = "profile",
 ):
-    context = {"username": (username or "").strip()}
+    context = {"username": (username or "").strip(), "mode": mode}
     status_code = 200
     if username is not None:
         try:
-            report = collect_report(client, context["username"])
+            if mode == "project":
+                context["projects"] = search_projects(client, context["username"])
+            elif mode == "profile":
+                report = collect_report(client, context["username"])
+                markdown = base64.b64encode(render_markdown(report).encode("utf-8")).decode("ascii")
+                pdf = base64.b64encode(render_pdf(report)).decode("ascii")
+                context.update(
+                    report=report,
+                    markdown_url=f"data:text/markdown;charset=utf-8;base64,{markdown}",
+                    pdf_url=f"data:application/pdf;base64,{pdf}",
+                )
+            else:
+                raise ReportError("Escolha uma busca por perfil ou por projeto.", 400)
         except ReportError as error:
             context["error"] = str(error)
             status_code = error.status_code
-        else:
-            encoded = base64.b64encode(render_markdown(report).encode("utf-8")).decode("ascii")
-            context.update(report=report, markdown_url=f"data:text/markdown;charset=utf-8;base64,{encoded}")
     return templates.TemplateResponse(request, "index.html", context, status_code=status_code)

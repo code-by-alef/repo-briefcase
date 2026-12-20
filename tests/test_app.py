@@ -12,7 +12,7 @@ def repo(name, stars, language, fork=False):
 
 
 class ReportTests(unittest.IsolatedAsyncioTestCase):
-    async def portal(self, responses, username="example-dev"):
+    async def portal(self, responses, username="example-dev", mode="profile"):
         seen = []
 
         def mock(request):
@@ -29,7 +29,8 @@ class ReportTests(unittest.IsolatedAsyncioTestCase):
         app.dependency_overrides[github_client] = mock_client
         try:
             async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://local") as client:
-                result = await client.get("/", params={} if username is None else {"username": username})
+                params = {} if username is None else {"username": username, "mode": mode}
+                result = await client.get("/", params=params)
         finally:
             del app.dependency_overrides[github_client]
         return result, seen
@@ -57,6 +58,10 @@ class ReportTests(unittest.IsolatedAsyncioTestCase):
             "https://api.github.com/users/example-dev/repos?per_page=100", second,
         ])
         self.assertIn('download="example-dev-portfolio.md"', response.text)
+        self.assertIn('download="example-dev-portfolio.pdf"', response.text)
+        pdf = re.search(r'data:application/pdf;base64,([^"]+)', response.text)
+        self.assertIsNotNone(pdf)
+        self.assertTrue(base64.b64decode(pdf.group(1)).startswith(b"%PDF-"))
         markdown = self.markdown(response)
         self.assertIn("Repositórios públicos: 6", markdown)
         self.assertIn("Python · 2", markdown)
@@ -107,3 +112,37 @@ class ReportTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((response.status_code, seen), (200, []))
         response, seen = await self.portal([], username="https://not-a-login.example")
         self.assertEqual((response.status_code, seen), (400, []))
+
+    async def test_profile_url_queries_the_username_at_the_fixed_api_host(self):
+        result, seen = await self.portal(
+            [self.profile(0), httpx.Response(200, json=[])],
+            username="https://github.com/example-dev/?tab=repositories#readme",
+        )
+        self.assertEqual(result.status_code, 200)
+        self.assertEqual(seen[0], "https://api.github.com/users/example-dev")
+
+    async def test_project_name_shows_owners_for_ambiguous_results(self):
+        items = [repo("file-sort", 12, "Python") | {"owner": {"login": owner}}
+                 for owner in ("example-dev", "other-dev")]
+        result, seen = await self.portal(
+            [httpx.Response(200, json={"items": items})], username="file-sort", mode="project",
+        )
+        self.assertEqual(result.status_code, 200)
+        url = httpx.URL(seen[0])
+        self.assertEqual(url.path, "/search/repositories")
+        self.assertEqual(url.params["q"], '"file-sort" in:name is:public')
+        self.assertIn('href="/?username=other-dev"', result.text)
+        self.assertIn('href="https://github.com/example-dev/file-sort"', result.text)
+
+    async def test_project_url_performs_an_exact_lookup(self):
+        project = repo("file-sort", 12, None) | {"owner": {"login": "example-dev"}}
+        result, seen = await self.portal([httpx.Response(200, json=project)],
+                                         username="github.com/example-dev/file-sort", mode="project")
+        self.assertEqual((result.status_code, seen), (200, ["https://api.github.com/repos/example-dev/file-sort"]))
+        self.assertIn("Ver perfil de example-dev", result.text)
+
+    async def test_links_from_other_domains_do_not_trigger_network_requests(self):
+        for mode in ("profile", "project"):
+            for url in ("https://github.com.example.org/example-dev", "https://github.com@other.example/example-dev"):
+                result, seen = await self.portal([], username=url, mode=mode)
+                self.assertEqual((result.status_code, seen), (400, []))
